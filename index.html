@@ -168,11 +168,15 @@
 <dialog id="howDlg" aria-label="วิธีใช้" style="border:1px solid #ccc;border-radius:16px;padding:20px;width:min(360px,90vw)">
   <h3 style="margin:0 0 12px">❓ วิธีใช้</h3>
   <div style="display:grid;gap:8px">
-    <a class="btn" href="howto-cap.jpg" target="_blank" rel="noopener">วิธีแก้ Cap ใน Master Cap</a>
-    <a class="btn" href="howto-cancel.jpg" target="_blank" rel="noopener">วิธียกเลิกการรวมเลท</a>
+    <a class="btn" href="howto-cap.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธีแก้ Cap ใน Master Cap</a>
+    <a class="btn" href="howto-cancel.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธียกเลิกการรวมเลท</a>
     <a class="btn" href="github-guide.pdf" target="_blank" rel="noopener">คู่มือดูแลไฟล์ใน GitHub</a>
   </div>
   <form method="dialog" style="text-align:right;margin-top:12px"><button class="btn">ปิด</button></form>
+</dialog>
+<dialog id="howView" aria-label="ภาพวิธีใช้" onclick="if(event.target===this)this.close()" style="border:0;border-radius:12px;padding:12px;width:min(1200px,95vw);max-height:92vh">
+  <form method="dialog" style="position:sticky;top:0;text-align:right;margin-bottom:8px"><button class="btn">✕ ปิด</button></form>
+  <img id="howPic" alt="" style="display:block;width:100%;height:auto">
 </dialog>
 <dialog id="ghNote" aria-labelledby="ghNoteT">
   <h3 id="ghNoteT">📢 ประกาศ</h3>
