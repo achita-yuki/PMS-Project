@@ -31,8 +31,7 @@
       <button class="btn p" id="bImp">นำเข้า Excel / CSV</button>
       <button class="btn" id="bExp">Export ที่กรองแล้ว</button>
       <span class="sep"></span>
-      <button class="btn" id="bManual" data-manual="1" title="เปิดคู่มือการใช้งานระบบรวมเลท-ตัดเลท (PDF)">📖 คู่มือ</button>
-<button type="button" class="btn" onclick="document.getElementById('howDlg').showModal()">❓ วิธีใช้</button>
+      <button type="button" class="btn" onclick="document.getElementById('howDlg').showModal()">❓ วิธีใช้</button>
       <a href="https://forms.gle/7TehEGxbBTK1XoYa8" target="_blank" rel="noopener noreferrer" class="btn" id="bReport" title="แจ้งหรือรายงานข้อผิดพลาด">⚠️ แจ้งปัญหา</a>
       <button class="btn" id="bTheme">ธีม</button>
       <button class="btn d" id="bClr">ล้างข้อมูล</button>
@@ -168,6 +167,7 @@
 <dialog id="howDlg" aria-label="วิธีใช้" style="border:1px solid #ccc;border-radius:16px;padding:20px;width:min(360px,90vw)">
   <h3 style="margin:0 0 12px">❓ วิธีใช้</h3>
   <div style="display:grid;gap:8px">
+    <button type="button" class="btn" id="bManual" data-manual="1" onclick="howDlg.close()">📖 คู่มือการใช้งาน (PDF)</button>
     <a class="btn" href="howto-cap.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธีแก้ Cap ใน Master Cap</a>
     <a class="btn" href="howto-cancel.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธียกเลิกการรวมเลท</a>
     <a class="btn" href="github-guide.pdf" target="_blank" rel="noopener">คู่มือดูแลไฟล์ใน GitHub</a>
