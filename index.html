@@ -31,7 +31,7 @@
       <button class="btn p" id="bImp">นำเข้า Excel / CSV</button>
       <button class="btn" id="bExp">Export ที่กรองแล้ว</button>
       <span class="sep"></span>
-      <button type="button" class="btn" onclick="document.getElementById('howDlg').showModal()">❓ วิธีใช้</button>
+      <button type="button" class="btn" id="bManual" data-manual="1">❓ วิธีใช้</button>
       <a href="https://forms.gle/7TehEGxbBTK1XoYa8" target="_blank" rel="noopener noreferrer" class="btn" id="bReport" title="แจ้งหรือรายงานข้อผิดพลาด">⚠️ แจ้งปัญหา</a>
       <button class="btn" id="bTheme">ธีม</button>
       <button class="btn d" id="bClr">ล้างข้อมูล</button>
@@ -164,21 +164,6 @@
 <div id="nw"><div class="b"><div class="h"><b>📢 มีอะไรใหม่</b><button class="btn" id="nwx">✕</button></div><div class="l" id="nwl"></div>
 <div class="f"><span class="sub">ดูย้อนหลังได้ทุกเมื่อที่ปุ่ม “มีอะไรใหม่” หรือ Alt + K</span><button class="btn p" id="nwok">รับทราบ</button></div></div></div>
 <!-- ประกาศถึงผู้ใช้: ขอบัญชี GitHub (แก้ข้อความได้ที่นี่ / ลบทั้งบล็อกเมื่อเลิกใช้) -->
-<dialog id="howDlg" aria-label="วิธีใช้" style="border:1px solid #ccc;border-radius:16px;padding:20px;width:min(360px,90vw)">
-  <h3 style="margin:0 0 12px">❓ วิธีใช้</h3>
-  <div style="display:grid;gap:8px">
-    <button type="button" class="btn" id="bManual" data-manual="1" onclick="howDlg.close()">📖 คู่มือการใช้งาน (PDF)</button>
-    <a class="btn" href="howto-cap.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธีแก้ Cap ใน Master Cap</a>
-    <a class="btn" href="howto-cancel.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธียกเลิกการรวมเลท</a>
-    <a class="btn" href="howto-export.jpg" onclick="event.preventDefault();howPic.src=this.href;howPic.alt=this.textContent;howView.showModal()">วิธี Export ประวัติ (Excel)</a>
-    <a class="btn" href="github-guide.pdf" target="_blank" rel="noopener">คู่มือดูแลไฟล์ใน GitHub</a>
-  </div>
-  <form method="dialog" style="text-align:right;margin-top:12px"><button class="btn">ปิด</button></form>
-</dialog>
-<dialog id="howView" aria-label="ภาพวิธีใช้" onclick="if(event.target===this)this.close()" style="border:0;border-radius:12px;padding:12px;width:min(1200px,95vw);max-height:92vh">
-  <form method="dialog" style="position:sticky;top:0;text-align:right;margin-bottom:8px"><button class="btn">✕ ปิด</button></form>
-  <img id="howPic" alt="" style="display:block;width:100%;height:auto">
-</dialog>
 <dialog id="ghNote" aria-labelledby="ghNoteT">
   <h3 id="ghNoteT">📢 ประกาศ</h3>
   <p>กรุณากดตอบรับคำเชิญที่ส่งไปในอีเมล CS ที่ให้มาด้วยครับ</p>
