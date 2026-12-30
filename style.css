@@ -609,3 +609,6 @@ tbody tr:hover td{background:color-mix(in srgb,var(--mu) 12%,var(--sf))}
 
 /* หัวตารางชิดแถบเมนูตอนเลื่อน */
 #hSort th{top:calc(var(--hh,0px) - 1px)!important;border-radius:0!important}
+
+/* เลขเวอร์ชันเคยเป็นสีขาวบนพื้นขาว */
+#brandTx .sub #verTx{color:#63666b}
