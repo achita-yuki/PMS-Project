@@ -206,10 +206,14 @@ function refresh() {
   const ov = PAL.filter(p => p.qty > p.cap + 1e-9).length; $('[data-t="fix"]').textContent = 'แก้เกิน Cap' + (ov ? ' (' + ov + ')' : '');
   render(); save();
 }
-function render() {
-  renderRule();
-  document.documentElement.style.setProperty('--hh', (matchMedia('(min-width:960px)').matches ? 0 : (document.querySelector('.hd') || {}).offsetHeight || 0) + 'px');
+let dataVer = 0; const drawnVer = {};   // จำว่าแท็บไหนวาดข้อมูลชุดล่าสุดแล้ว สลับกลับมาไม่ต้องวาดใหม่
+function render(switching) {
+  if (!switching) dataVer++;
+  document.documentElement.style.setProperty('--hh', ((document.querySelector('.hd') || {}).offsetHeight || 0) + 'px');
   document.body.classList.toggle('on-stock', tab === 'stock');
+  if (switching && drawnVer[tab] === dataVer) return;
+  if (tab !== 'log' && tab !== 'sum') drawnVer[tab] = dataVer;
+  renderRule();
   if (tab === 'stock') {
     $('#hSort').innerHTML = COLS.map(([k, l]) => '<th class="' + (k === 'qty' || k === 'alloc' ? 'r ' : '') + (k && k !== 'pt' ? 'so' : '') + '" data-s="' + k + '">' + l + (sortK === k ? (sortD > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('');
     const v = viewRows(), shown = pageSlice(v, '#q', 200, JSON.stringify([flt, sortK, sortD]));
@@ -774,12 +778,13 @@ function renderCap() {
   const list = Object.values(agg).filter(a => !q || (a.item + ' ' + nameOf(a.item)).toLowerCase().includes(q)).sort((a, b) => CO.compare(a.item, b.item));
   const nb = Object.values(master).filter(m => m.capSrc === 'base' && m.cap > 0).length;
   $('#capInfo').textContent = 'Master ฐานที่นำเข้า ' + nb.toLocaleString() + ' Item · แสดง ' + Math.min(list.length, 600).toLocaleString() + '/' + list.length.toLocaleString();
+  const inStock = new Set(Object.values(GRP).map(g => g.item));
   $('#cb').innerHTML = list.slice(0, 600).map(a => {
-    const m = master[a.item] || {}, sc = srcOf(a.item), rk = pr.byItem[a.item], okIt = Object.values(GRP).some(g => g.item === a.item) && !rk;
+    const m = master[a.item] || {}, sc = srcOf(a.item), rk = pr.byItem[a.item], okIt = inStock.has(a.item) && !rk;
     const ws = [...a.whs].sort(CO.compare), man = m.man ? Object.keys(m.man).sort(CO.compare).map(k => k + ' ' + fmt(m.man[k])).join(' · ') : '', csl = Object.keys(DEF);
     return '<tr><td class="mono">' + esc(a.item) + '</td><td>' + esc(nameOf(a.item)) + '</td><td>' + (ws.length ? ws.map(w => '<span class="chip">' + esc(w) + '</span>').join(' ') : '<span class="chip">ไม่มีในสต็อก</span>') + '</td><td class="r mono">' + (ws.length > 1 ? ws.map(w => '<div><span class="sub">' + esc(w) + '</span> <b>' + fmt(capOf(a.item, w)) + '</b></div>').join('') : '<b>' + fmt(capOf(a.item, a.wh)) + '</b>') + '</td>' +
       '<td><span class="chip ' + (m.cap > 0 && m.capSrc !== 'stock' ? 'ok' : '') + '">' + esc(sc) + '</span>' + (m.capSrc === 'manual' && m.base > 0 ? '<div class="sub">ฐาน ' + fmt(m.base) + '</div>' : '') + (m.caps ? '<div class="sub">' + ['CS1', 'CS2', 'CS3'].map(k => k + ' ' + (m.caps[k] || '–')).join(' · ') + '</div>' : '') + (man ? '<div class="sub" style="color:var(--wn)">แก้เอง ' + esc(man) + '</div>' : '') + '</td>' +
-      '<td>' + (rk ? '<span class="chip wn">#' + rk + '</span>' : okIt ? '<span class="chip ok">OK</span>' : '<span class="sub">—</span>') + ' <input class="inp" style="width:64px" type="number" min="0" data-p="' + esc(a.item) + '" value="' + (m.prio || '') + '" placeholder="ตั้งเอง"></td>' +
+      '<td>' + (rk ? '<span class="chip wn">#' + rk + '</span>' : okIt ? '<span class="chip ok">OK</span>' : '<span class="sub">—</span>') + ' <input class="inp" style="width:104px;min-width:104px" type="number" min="0" data-p="' + esc(a.item) + '" value="' + (m.prio || '') + '" placeholder="ตั้งเอง"></td>' +
       '<td><div class="flex gap-1"><select class="inp" style="width:104px" data-cw="' + esc(a.item) + '" title="เลือกว่าจะกำหนด Cap ของ CS ไหน"><option value="">ทุก CS</option>' + csl.map(c => '<option' + (ws.includes(c) ? '' : ' style="color:var(--mu)"') + '>' + esc(c) + '</option>').join('') + '</select><input class="inp" style="width:90px" type="number" min="0" data-c="' + esc(a.item) + '" value="' + (m.cap || '') + '" placeholder="Cap"><button class="btn s p" data-cs="' + esc(a.item) + '">บันทึก</button>' +
       ((m.capSrc === 'manual' && m.base > 0) || m.man ? '<button class="btn s" data-cr="' + esc(a.item) + '" title="คืนค่า Master ฐาน">คืนค่าฐาน</button>' : '') + '</div></td></tr>';
   }).join('') || '<tr><td colspan="7" class="sub" style="text-align:center;padding:30px">ไม่มีข้อมูล</td></tr>';
@@ -849,7 +854,65 @@ function lsDlg() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-lsdlg]')) lsDlg(); });
 document.addEventListener('click', e => { if (!e.target.closest('[data-hidmode]')) return; hidMode = hidMode === 'block' ? 'warn' : 'block'; try { localStorage.setItem('wms_hid_mode', hidMode); } catch (er) {} refresh(); toast(hidMode === 'block' ? 'โหมดบล็อก: พาเลทที่มี LOT ค้างตำแหน่งอื่นจะรวมเลท / ตัดยอดไม่ได้' : 'โหมดเตือน: พาเลทที่มี LOT ค้างตำแหน่งอื่นจะแสดงหน้าต่างเตือนก่อนรวม / ตัด'); });
-/* ===== คู่มือการใช้งาน (ไฟล์ manual.pdf ในโฟลเดอร์เดียวกัน · เปิดได้แบบ Offline) ===== */
+// วัดความสูงแถบเมนูใหม่ทุกครั้งที่ขนาดเปลี่ยน หัวตารางจะได้ชิดพอดี
+if (window.ResizeObserver && document.querySelector('.hd')) new ResizeObserver(() => document.documentElement.style.setProperty('--hh', document.querySelector('.hd').offsetHeight + 'px')).observe(document.querySelector('.hd'), { box: 'border-box' });
+/* ===================== สำรอง / กู้คืนข้อมูล (.json) ===================== */
+const BK_LAST = 'pms_bk_last';
+const bkPad = n => String(n).padStart(2, '0');
+const bkDay = (d = new Date()) => d.getFullYear() + '-' + bkPad(d.getMonth() + 1) + '-' + bkPad(d.getDate());
+const bkKeys = () => Object.keys(localStorage).filter(k => /^(wms|pms)/.test(k) && k !== BK_LAST);
+function backup(prefix) {
+  const settings = {};
+  try { bkKeys().forEach(k => settings[k] = localStorage.getItem(k)); } catch (e) {}
+  const d = new Date();
+  const text = JSON.stringify({ app: 'PMS', format: 1, savedAt: d.toISOString(), data: { rows, master, logs, merges, cuts, fixes }, settings });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = (prefix || 'PMS_backup') + '_' + bkDay(d) + '_' + bkPad(d.getHours()) + bkPad(d.getMinutes()) + bkPad(d.getSeconds()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  if (!prefix) { try { localStorage.setItem(BK_LAST, bkDay(d)); } catch (e) {} bkRemind(); toast('สร้างไฟล์สำรองแล้ว ตรวจในโฟลเดอร์ Downloads'); }
+}
+function bkCheck(o) {
+  const x = o && o.app === 'PMS' && o.format === 1 && o.data;
+  if (!x || !['rows', 'logs', 'merges', 'cuts', 'fixes'].every(k => Array.isArray(x[k]) && x[k].every(v => v && typeof v === 'object')) || !x.master || typeof x.master !== 'object') throw new Error('bad');
+  return o;
+}
+async function bkApply(o) {
+  clearTimeout(svT);   // กันข้อมูลเก่าถูกบันทึกทับ
+  try {
+    const db = await idb();
+    await new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(o.data, 'wms'); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+  } catch (e) { return toast('กู้คืนไม่สำเร็จ ข้อมูลเดิมยังอยู่'); }
+  try { bkKeys().forEach(k => localStorage.removeItem(k)); Object.entries(o.settings || {}).forEach(([k, v]) => { if (/^(wms|pms)/.test(k) && typeof v === 'string') localStorage.setItem(k, v); }); } catch (e) {}
+  location.reload();
+}
+async function restore(file) {
+  let o;
+  try { o = bkCheck(JSON.parse(await file.text())); } catch (e) { return toast('ไฟล์นี้ไม่ใช่ไฟล์สำรองของ PMS หรือไฟล์เสียหาย'); }
+  const n = x => x.length.toLocaleString(), when = new Date(o.savedAt).toLocaleString('th-TH');
+  const has = rows.length || merges.length || cuts.length || logs.length || Object.keys(master).length;
+  modal('กู้คืนข้อมูล', '<div>ไฟล์สำรองวันที่ <b>' + esc(when) + '</b><br>สต็อก ' + n(o.data.rows) + ' แถว · Master Cap ' + Object.keys(o.data.master).length.toLocaleString() + ' Item · รวมเลท ' + n(o.data.merges) + ' · ตัดยอด ' + n(o.data.cuts) +
+    '<br><span class="sub">ข้อมูลปัจจุบันทั้งหมดจะถูกแทนที่' + (has ? ' ระบบจะดาวน์โหลดไฟล์สำรองของข้อมูลเดิมให้ก่อน' : '') + '</span></div>',
+    [['ยกเลิก'], ['กู้คืน', 'd', () => { if (has) backup('PMS_before_restore'); setTimeout(() => bkApply(o), 800); }]]);
+}
+function bkRemind() {
+  let last = ''; try { last = localStorage.getItem(BK_LAST) || ''; } catch (e) {}
+  const b = $('#bBackup'); if (!b) return;
+  const due = rows.length > 0 && last !== bkDay();
+  b.textContent = due ? '💾 สำรองข้อมูล (วันนี้ยังไม่ได้สำรอง)' : '💾 สำรองข้อมูล';
+  b.classList.toggle('bk-due', due);
+  b.title = last ? 'สำรองล่าสุด ' + last : 'ยังไม่เคยสำรอง';
+}
+(() => {
+  const mk = (id, text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn'; b.textContent = text; b.onclick = fn; return b; };
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.hidden = true; inp.id = 'fRestore';
+  inp.onchange = () => { const f = inp.files[0]; inp.value = ''; if (f) restore(f); };
+  $('#bClr').before(mk('bBackup', '💾 สำรองข้อมูล', () => backup()), mk('bRestore', '♻️ กู้คืน', () => inp.click()), inp);
+  setTimeout(bkRemind, 1500); setInterval(bkRemind, 5000);
+})();
+
+/* ===== คู่มือการใช้งาน (ไฟล์ manual.pdf ในโฟลเดอร์เดียวกัน) ===== */
 function openManual() {
   if (!window.open('manual.pdf', '_blank')) location.href = 'manual.pdf';
 }
@@ -924,7 +987,7 @@ const undoFound = (kind, id) => {                                // ปุ่ม
 };
 
 /* ===================== เลื่อนหน้าจอ: ปุ่มลัด + เลื่อนอัตโนมัติ ===================== */
-const hdH = () => matchMedia('(min-width:960px)').matches ? 0 : (document.querySelector('.hd') || {}).offsetHeight || 0;   // เมนูข้างบนจอกว้างไม่บังเนื้อหา
+const hdH = () => (document.querySelector('.hd') || {}).offsetHeight || 0;   // เมนูข้างบนจอกว้างไม่บังเนื้อหา
 function goTo(el) { if (!el) return; window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - hdH() - 10), behavior: 'smooth' }); }
 (function () {
   const w = document.createElement('div'); w.id = 'jump';
@@ -1040,8 +1103,8 @@ $('#hSort').onclick = e => { const k = e.target.closest('[data-s]'); if (!k || !
 $('#tb').onclick = e => {
   const d = e.target.closest('[data-d]'), o = e.target.closest('[data-o]');
   if (d) delRow(d.dataset.d);
-  if (o) { $('#oq').value = o.dataset.o; setTab('opt'); }
-  const g = e.target.closest('[data-g]'); if (g) { const gg = g.dataset.g; $('#mq').value = gg.slice(0, gg.lastIndexOf('|')); mPick = gg; setTab('mrg'); }
+  if (o) { $('#oq').value = o.dataset.o; dataVer++; setTab('opt'); }
+  const g = e.target.closest('[data-g]'); if (g) { const gg = g.dataset.g; $('#mq').value = gg.slice(0, gg.lastIndexOf('|')); mPick = gg; dataVer++; setTab('mrg'); }
 };
 $('#oq').oninput = renderOpt; $('#om').onchange = renderOpt;
 /* รวมเลท: เหตุการณ์ */
@@ -1260,17 +1323,10 @@ function showUpd(v) {
 }
 setTimeout(checkVer, 3000); setInterval(checkVer, 30 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
-function setTab(t) { tab = t; $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['stock', 'opt', 'mrg', 'fix', 'cap', 'log', 'sum'].forEach(x => $('#v-' + x).classList.toggle('hide', x !== t)); render(); }
+function setTab(t) { tab = t; $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['stock', 'opt', 'mrg', 'fix', 'cap', 'log', 'sum'].forEach(x => $('#v-' + x).classList.toggle('hide', x !== t)); render(true); }
 $('#tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.t); };
 document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setTab('stock'); $('#q').focus(); } });
 
-/* ธีม: ตามระบบ → สว่าง → มืด */
-const TH = ['', 'light', 'dark'];
-function noAnim() { const d = document.documentElement; d.classList.add('no-tr'); void d.offsetWidth; clearTimeout(noAnim.t); noAnim.t = setTimeout(() => d.classList.remove('no-tr'), 80); }
-function setTheme(i) { noAnim(); const t = TH[i]; t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme; $('#bTheme').textContent = ['ธีม: ตามระบบ', 'ธีม: สว่าง', 'ธีม: มืด'][i]; try { localStorage.setItem('wms_th', i); } catch (e) {} }
-let ti = 0; try { ti = +localStorage.getItem('wms_th') || 0; } catch (e) {}
-setTheme(ti); $('#bTheme').onclick = () => setTheme(ti = (ti + 1) % 3);
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', noAnim); } catch (e) {}
 
 /* แถบตัวกรองของแท็บจัดชุด / รวมเลท */
 $('#oBar').innerHTML = barHtml('o'); $('#mBar').innerHTML = barHtml('m');
@@ -1320,7 +1376,7 @@ load().then(refresh);
 })();
 ;
 (function(){var F=[["IBM Plex Sans Thai","'IBM Plex Sans Thai'",15],["Sarabun","'Sarabun'",16],["Anuphan","'Anuphan'",15],["Niramit","'Niramit'",16],["Kanit","'Kanit'",14.5],["Noto Sans Thai","'Noto Sans Thai'",14.5]];
-var r=document.documentElement,k="pmsFont",cur=0;try{cur=+localStorage.getItem(k)||0}catch(e){}
+var r=document.documentElement,k="pmsFont2",cur=2;try{var v=localStorage.getItem(k);if(v!==null)cur=+v}catch(e){}
 function ap(i){var f=F[i]||F[0];r.style.setProperty("--ff",f[1]+",'Prompt',system-ui,sans-serif");r.style.setProperty("--fs",f[2]+"px");try{localStorage.setItem(k,i)}catch(e){}}
 ap(cur);var s=document.createElement("select");s.id="fontSel";s.title="เลือกฟอนต์";
 F.forEach(function(f,i){var o=document.createElement("option");o.value=i;o.textContent="ฟอนต์: "+f[0];s.appendChild(o)});
@@ -1349,11 +1405,11 @@ if(a)a.title="คลิกเลือกไฟล์ หรือลากไ�
 (function(){var $=function(q){return document.querySelector(q)},B=document.body,L=function(k){try{return localStorage.getItem(k)}catch(e){return null}},S=function(k,v){try{localStorage.setItem(k,v)}catch(e){}};
 var tabs=[].slice.call(document.querySelectorAll(".tab")),IC=["📦","🧩","🔗","🛠","🧮","🕘","📊"];tabs.forEach(function(t,i){t.dataset.ic=IC[i]||"•"});
 /* สีหลัก */
-var A=[["อินดิโก","#4338ca","#8b93ff"],["ทะเล","#0e7490","#4cc9e0"],["ชมพูกุหลาบ","#be185d","#ff8fbd"],["เขียวป่า","#15803d","#5fd68a"],["ส้มอิฐ","#c2410c","#ff9d66"],["กราไฟต์","#374151","#b4bcc9"]];
+var A=[["เทาเข้ม (โลโก้)","#3a3c40","#d5d8dc"],["อินดิโก","#4338ca","#8b93ff"],["ชมพูกุหลาบ","#be185d","#ff8fbd"],["เขียวป่า","#15803d","#5fd68a"],["ส้มอิฐ","#c2410c","#ff9d66"],["กราไฟต์","#374151","#b4bcc9"]];
 var st=document.createElement("style");document.head.appendChild(st);
-function acc(i){var a=A[i]||A[0],l="--ac:"+a[1]+";--ac2:color-mix(in srgb,"+a[1]+" 10%,#fff);--onac:#fff",d="--ac:"+a[2]+";--ac2:color-mix(in srgb,"+a[2]+" 22%,#151922);--onac:#0a1224";
-st.textContent=":root{"+l+"}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){"+d+"}}:root[data-theme=dark]{"+d+"}";S("pmsAcc",i);[].forEach.call(document.querySelectorAll("#pnSw button"),function(b,j){b.classList.toggle("on",j==i)})}
-var sw=$("#pnSw");A.forEach(function(a,i){var b=document.createElement("button");b.title=a[0];b.style.background=a[1];b.onclick=function(){acc(i)};sw.appendChild(b)});acc(+L("pmsAcc")||0);
+function acc(i){var a=A[i]||A[0],l="--ac:"+a[1]+";--ac2:color-mix(in srgb,"+a[1]+" 10%,#fff);--onac:#fff";
+st.textContent=":root{"+l+"}";S("pmsAcc2",i);[].forEach.call(document.querySelectorAll("#pnSw button"),function(b,j){b.classList.toggle("on",j==i)})}
+var sw=$("#pnSw");A.forEach(function(a,i){var b=document.createElement("button");b.title=a[0];b.style.background=a[1];b.onclick=function(){acc(i)};sw.appendChild(b)});acc(+L("pmsAcc2")||0);
 /* กะทัดรัด / ย่อเมนู */
 var dn=$("#pnD");function dens(v){B.classList.toggle("dense",v);dn.checked=v;S("wmsDens",v?1:0)}dn.onchange=function(){dens(dn.checked)};dens(L("wmsDens")==="1");
 function sbm(v){B.classList.toggle("sbmin",v);S("wmsSb",v?1:0);t.textContent=v?"»":"«";0}
@@ -1365,8 +1421,8 @@ pb.onclick=function(e){e.stopPropagation();pn.classList.toggle("on")};document.a
 /* ค้นหาคำสั่งด่วน */
 var cp=$("#cp"),ci=$("#cpI"),cl=$("#cpL"),items=[],sel=0;
 function build(){items=[];tabs.forEach(function(x){items.push({n:(x.dataset.ic||"")+" ไปแท็บ "+x.textContent.trim(),k:"tab",f:function(){x.click()}})});
-[["bImp","📥 นำเข้าสต็อก Excel / CSV"],["bCapIn","📥 นำเข้า Master Cap"],["bExp","📤 Export ที่กรองแล้ว"],["bCapOut","📤 Export Master Cap"],["bTheme","🌓 สลับธีม สว่าง/มืด"],["bManual","📖 คู่มือ"]].forEach(function(a){var e=document.getElementById(a[0]);if(e)items.push({n:a[1],k:"action",f:function(){e.click()}})});
-items.push({n:"📢 มีอะไรใหม่ (ประกาศอัปเดต)",k:"news",f:function(){window.__news&&window.__news()}});items.push({n:"🎨 เปิดแผงปรับแต่ง (สี · ฟอนต์)",k:"setting",f:function(){pn.classList.add("on")}},{n:"↔ ย่อ/ขยายเมนูข้าง",k:"setting",f:function(){sbm(!B.classList.contains("sbmin"))}},{n:"☰ สลับตารางกะทัดรัด",k:"setting",f:function(){dens(!B.classList.contains("dense"))}});
+[["bImp","📥 นำเข้าสต็อก Excel / CSV"],["bCapIn","📥 นำเข้า Master Cap"],["bExp","📤 Export ที่กรองแล้ว"],["bCapOut","📤 Export Master Cap"],["bManual","📖 คู่มือ"]].forEach(function(a){var e=document.getElementById(a[0]);if(e)items.push({n:a[1],k:"action",f:function(){e.click()}})});
+items.push({n:"📢 มีอะไรใหม่ (ประกาศอัปเดต)",k:"news",f:function(){window.__news&&window.__news()}});items.push({n:"🎨 เปิดแผงปรับแต่ง (สี · ฟอนต์)",k:"setting",f:function(){pn.classList.add("on")}},{n:"☰ สลับตารางกะทัดรัด",k:"setting",f:function(){dens(!B.classList.contains("dense"))}});
 A.forEach(function(a,i){items.push({n:"● สีหลัก: "+a[0],k:"setting",f:function(){acc(i)}})})}
 function draw(){var q=ci.value.trim().toLowerCase(),v=items.filter(function(x){return!q||x.n.toLowerCase().indexOf(q)>=0});sel=Math.min(sel,Math.max(0,v.length-1));cp._v=v;
 cl.innerHTML="";v.forEach(function(x,i){var li=document.createElement("li");li.className=i==sel?"on":"";li.innerHTML="<span></span><small>"+x.k+"</small>";li.firstChild.textContent=x.n;li.onmousedown=function(e){e.preventDefault();run(x)};cl.appendChild(li)});if(!v.length)cl.innerHTML="<li><span>ไม่พบคำสั่ง</span></li>"}
